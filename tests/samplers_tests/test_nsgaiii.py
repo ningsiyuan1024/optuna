@@ -42,6 +42,25 @@ def test_generation_key_name() -> None:
     assert NSGAIIISampler._GENERATION_KEY == "NSGAIIISampler:generation"
 
 
+@pytest.mark.parametrize("seed", [19, 83])
+def test_equivalent_objective_directions(seed: int) -> None:
+    def optimize(maximize: bool) -> list[dict[str, float]]:
+        def objective(trial: optuna.Trial) -> tuple[float, float, float]:
+            x = trial.suggest_float("x", 0, 1)
+            y = trial.suggest_float("y", 0, 1)
+            third = (x - 0.5) ** 2 + 0.2 * y
+            return x, (1 - x) ** 2 + 0.1 * y, -third if maximize else third
+
+        study = optuna.create_study(
+            directions=["minimize", "minimize", "maximize" if maximize else "minimize"],
+            sampler=NSGAIIISampler(population_size=8, seed=seed),
+        )
+        study.optimize(objective, n_trials=24)
+        return [trial.params for trial in study.trials]
+
+    assert optimize(maximize=False) == optimize(maximize=True)
+
+
 def test_population_size() -> None:
     # Set `population_size` to 10.
     sampler = NSGAIIISampler(population_size=10)
